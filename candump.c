@@ -109,7 +109,7 @@ struct if_info { /* bundled information per open socket */
 static struct if_info sock_info[MAXSOCK];
 
 static char *progname;
-static char devname[MAXIFNAMES][IFNAMSIZ + 1];
+static char cu_devname[MAXIFNAMES][IFNAMSIZ + 1];
 static int dindex[MAXIFNAMES];
 static int max_devname_len; /* to prevent frazzled device name output */
 static const int canfx_on = 1;
@@ -194,7 +194,7 @@ static int idx2dindex(int ifidx, int socket)
 	for (i = 0; i < MAXIFNAMES; i++) {
 		if (dindex[i]) {
 			ifr.ifr_ifindex = dindex[i];
-			if (ioctl(socket, SIOCGIFNAME, &ifr) < 0)
+			if (if_indextoname(ifr.ifr_ifindex, ifr.ifr_name) == NULL)
 				dindex[i] = 0;
 		}
 	}
@@ -212,15 +212,15 @@ static int idx2dindex(int ifidx, int socket)
 	dindex[i] = ifidx;
 
 	ifr.ifr_ifindex = ifidx;
-	if (ioctl(socket, SIOCGIFNAME, &ifr) < 0)
+	if (if_indextoname(ifr.ifr_ifindex, ifr.ifr_name) == NULL)
 		perror("SIOCGIFNAME");
 
 	if (max_devname_len < (int)strlen(ifr.ifr_name))
 		max_devname_len = strlen(ifr.ifr_name);
 
-	strcpy(devname[i], ifr.ifr_name);
+	strcpy(cu_devname[i], ifr.ifr_name);
 
-	pr_debug("new index %d (%s)\n", i, devname[i]);
+	pr_debug("new index %d (%s)\n", i, cu_devname[i]);
 
 	return i;
 }
@@ -774,7 +774,7 @@ int main(int argc, char **argv)
 
 			if (nbytes < 0) {
 				if ((errno == ENETDOWN) && !down_causes_exit) {
-					fprintf(stderr, "%s: interface down\n", devname[idx]);
+					fprintf(stderr, "%s: interface down\n", cu_devname[idx]);
 					continue;
 				}
 				perror("read");
@@ -838,11 +838,11 @@ int main(int argc, char **argv)
 
 				if (silent != SILENT_ON)
 					printf("DROPCOUNT: dropped %u CAN frame%s on '%s' socket (total drops %u)\n",
-					       frames, (frames > 1)?"s":"", devname[idx], obj->dropcnt);
+					       frames, (frames > 1)?"s":"", cu_devname[idx], obj->dropcnt);
 
 				if (log)
 					fprintf(logfile, "DROPCOUNT: dropped %u CAN frame%s on '%s' socket (total drops %u)\n",
-						frames, (frames > 1)?"s":"", devname[idx], obj->dropcnt);
+						frames, (frames > 1)?"s":"", cu_devname[idx], obj->dropcnt);
 
 				obj->last_dropcnt = obj->dropcnt;
 			}
@@ -863,7 +863,7 @@ int main(int argc, char **argv)
 
 				alen = sprint_timestamp(afrbuf, logtimestamp, use_ns, &ts, &last_ts);
 
-				alen += sprintf(afrbuf + alen, "%*s ", max_devname_len, devname[idx]);
+				alen += sprintf(afrbuf + alen, "%*s ", max_devname_len, cu_devname[idx]);
 
 				alen += snprintf_canframe(afrbuf + alen, sizeof(afrbuf) - alen, &cu, 0);
 			}
@@ -892,7 +892,7 @@ int main(int argc, char **argv)
 			alen += sprint_timestamp(afrbuf + alen, timestamp, use_ns, &ts, &last_ts);
 			alen += sprintf(afrbuf + alen, " %s%*s",
 					(color && (color < 3)) ? col_on[idx % MAXCOL] : "",
-					max_devname_len, devname[idx]);
+					max_devname_len, cu_devname[idx]);
 
 			if (extra_msg_info) {
 				if (msg.msg_flags & MSG_DONTROUTE)

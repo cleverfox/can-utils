@@ -253,7 +253,8 @@ typedef unsigned short __kernel_sa_family_t;
  * @can_addr:    protocol specific address information
  */
 struct sockaddr_can {
-	__kernel_sa_family_t can_family;
+	__u8 can_len; /* FreeBSD sa_len */
+	__u8 can_family; /* FreeBSD: 1-byte sa_family_t */
 	int         can_ifindex;
 	union {
 		/* transport protocol class address information (e.g. ISOTP) */
